@@ -1,0 +1,4 @@
+lean/.lake/
+site/proofs/
+__pycache__/
+.DS_Store

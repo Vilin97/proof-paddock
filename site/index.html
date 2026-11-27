@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Proof Paddock — a daily fencing puzzle with machine-checked answers</title>
+  <meta name="description" content="Fence in the horse with a limited number of walls. Every day's best answer comes with a Lean proof that nothing scores higher.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="fanbar" role="note">
+    <strong>Unofficial fan-made recreation, made for fun.</strong>
+    Not affiliated with enclose.horse. Play the original game at
+    <a href="https://enclose.horse/" target="_blank" rel="noopener">enclose.horse&nbsp;↗</a>
+  </div>
+
+  <header class="top">
+    <a class="brand" href="./">
+      <svg viewBox="0 0 40 40" width="34" height="34" aria-hidden="true" id="brand-horse"></svg>
+      <span>Proof&nbsp;Paddock</span>
+    </a>
+    <nav>
+      <button class="link" data-open="howto">How to play</button>
+      <button class="link" data-open="archive">Archive</button>
+      <a class="link" href="#about">About the proofs</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="play">
+      <div class="board-card">
+        <div class="board-head">
+          <div>
+            <div class="eyebrow" id="level-kind">Daily puzzle</div>
+            <h1 id="level-date">Loading…</h1>
+          </div>
+          <div class="next" id="next-in"></div>
+        </div>
+        <div class="board-wrap">
+          <svg id="board" role="grid" aria-label="Puzzle board"></svg>
+        </div>
+        <div class="legend">
+          <span><i class="sw grass"></i>grass +1</span>
+          <span><svg viewBox="0 0 40 40" class="li" data-sprite="cherry"></svg>cherry +4</span>
+          <span><svg viewBox="0 0 40 40" class="li" data-sprite="apple"></svg>golden apple +11</span>
+          <span><svg viewBox="0 0 40 40" class="li" data-sprite="bee"></svg>bee −4</span>
+          <span><svg viewBox="0 0 40 40" class="li" data-sprite="portal"></svg>portals link</span>
+        </div>
+      </div>
+
+      <aside class="panel">
+        <div class="stats">
+          <div class="stat"><div class="k">Walls</div><div class="v" id="walls-used">0 / 0</div></div>
+          <div class="stat"><div class="k">Score</div><div class="v" id="score">–</div></div>
+        </div>
+        <div class="status" id="status">Click grass to build a wall.</div>
+        <div class="buttons">
+          <button class="btn" id="reset">Reset</button>
+          <button class="btn primary" id="submit" disabled>Submit fence</button>
+        </div>
+
+        <div class="result" id="result" hidden>
+          <div class="result-head" id="result-head"></div>
+          <div class="meter"><div class="fill" id="meter-fill"></div></div>
+          <p class="result-text" id="result-text"></p>
+          <div class="toggles">
+            <label><input type="checkbox" id="show-optimal"> Show an optimal fence</label>
+            <label><input type="checkbox" id="show-routes"> Show the proof's escape routes</label>
+          </div>
+          <div class="buttons">
+            <button class="btn" id="share">Copy result</button>
+            <a class="btn primary" id="lean-link" target="_blank" rel="noopener">Check the proof in Lean ↗</a>
+          </div>
+        </div>
+      </aside>
+    </section>
+
+    <section class="proof" id="proof" hidden>
+      <h2>Why nobody can beat <span id="opt-inline"></span></h2>
+      <p class="lede">
+        The answer was checked by the <a href="https://lean-lang.org" target="_blank" rel="noopener">Lean</a>
+        proof assistant against the game's rules. The search program that found it is not trusted.
+        The only thing trusted is Lean's small kernel, which checks every step.
+      </p>
+
+      <div class="proof-grid">
+        <div class="card">
+          <h3>The theorem</h3>
+<pre class="code"><code>theorem solution_optimal : Optimal puzzle solution
+
+-- where, straight from the game's specification:
+def Optimal (b : Board) (walls : Placement) : Prop :=
+  admissible b walls ∧
+    ∀ other, admissible b other → score b other ≤ score b walls
+
+def admissible b walls :=
+  legal b walls ∧ enclosed b walls = true
+  -- legal: distinct grass cells, at most the wall budget</code></pre>
+          <p class="small">
+            <code>#print axioms solution_optimal</code> reports only Lean's three standard axioms:
+            <code>propext</code>, <code>Classical.choice</code>, <code>Quot.sound</code>.
+            No <code>sorry</code>, no <code>native_decide</code>.
+          </p>
+          <div class="buttons">
+            <a class="btn primary" id="lean-link-2" target="_blank" rel="noopener">Compile it in your browser (lean4web) ↗</a>
+            <a class="btn" id="source-link" target="_blank" rel="noopener">Proof file on GitHub</a>
+            <a class="btn" id="ci-link" target="_blank" rel="noopener">CI check log</a>
+          </div>
+          <p class="small muted">The lean4web link loads one self-contained file of about 70&nbsp;KB:
+            the rules, the certificate checker with its soundness proof, and this puzzle's certificate.
+            Compiling it takes roughly 10–40 seconds.</p>
+        </div>
+
+        <div class="card">
+          <h3>The certificate, in pictures</h3>
+          <div id="cert-explainer"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="about" id="about">
+      <h2>How the proofs work</h2>
+      <div class="about-grid">
+        <div>
+          <h3>1 · Rules in Lean</h3>
+          <p>The board, reachability, scoring, legality and <code>Optimal</code> come from
+            <a href="https://github.com/Vilin97/EncloseHorseVerified" target="_blank" rel="noopener">EncloseHorseVerified</a>,
+            a Lean 4 formalization of the game. Reachability is proved equivalent to paths of any length,
+            so “the horse can't escape” means what it says.</p>
+        </div>
+        <div>
+          <h3>2 · Escape-route certificates</h3>
+          <p>Pick a price λ per wall. Send weighted “escape routes” from the horse and from valuable cells
+            to the edge or to bees. Every route must be cut somewhere: it starts outside the fence (forfeiting
+            that cell's value), ends at a bee inside (paying its penalty), or crosses a wall. A wall can carry at most λ.
+            Adding this up gives <em>score ≤ P + λ·k − flow</em>, where P is the reachable positive value and k the wall budget.</p>
+        </div>
+        <div>
+          <h3>3 · Checked by the kernel</h3>
+          <p>An untrusted Python solver finds the best fence, the best λ (a min-cut problem), and the routes.
+            When one bound isn't tight it splits on a cell (wall / no wall), giving a small tree.
+            Lean recomputes every route, capacity and bound with <code>decide +kernel</code>.
+            The soundness theorem <code>optimal_of_certify</code> turns acceptance into <code>Optimal</code>.</p>
+        </div>
+      </div>
+      <p class="small muted">A new puzzle is generated, solved, certified and kernel-checked every day by GitHub Actions.
+        Source: <a id="repo-link" target="_blank" rel="noopener">github.com/Vilin97/proof-paddock</a>.</p>
+    </section>
+  </main>
+
+  <footer>
+    <p>Proof Paddock is an unofficial fan-made recreation built for fun, inspired by
+      <a href="https://enclose.horse/" target="_blank" rel="noopener">enclose.horse</a>. It's not affiliated with or endorsed by its creators.
+      Go play the original!
+      Artwork and puzzles here are original; the game's rules belong to their inventors.</p>
+  </footer>
+
+  <dialog id="howto">
+    <form method="dialog"><button class="close" aria-label="Close">×</button></form>
+    <h2>How to play</h2>
+    <ol>
+      <li>The horse wanders anywhere it can walk: up, down, left, right, never into water.
+        Stepping on a portal lets it jump to the matching portal.</li>
+      <li>Click grass to build a wall (click again to remove it). You have a limited number of walls.</li>
+      <li>The horse escapes if it can reach any cell on the <strong>edge</strong> of the board.
+        Fence it in completely to score.</li>
+      <li>Your score is the area of the horse's paddock: <strong>+1</strong> per cell,
+        cherries <strong>+4</strong>, golden apples <strong>+11</strong>, bees <strong>−4</strong>.</li>
+      <li>Submit when you're happy. You'll see the best possible score and the proof that it's the best.</li>
+    </ol>
+    <p class="muted small">A new puzzle appears every day at local midnight.</p>
+  </dialog>
+
+  <dialog id="archive">
+    <form method="dialog"><button class="close" aria-label="Close">×</button></form>
+    <h2>Archive</h2>
+    <div id="archive-list" class="archive-list"></div>
+  </dialog>
+
+  <div class="toast" id="toast" hidden></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

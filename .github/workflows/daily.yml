@@ -1,0 +1,91 @@
+name: Daily puzzle
+
+# Every day: generate upcoming puzzles, kernel-check their proofs, publish the site.
+on:
+  schedule:
+    - cron: "23 0 * * *"
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      reverify:
+        description: "Re-verify every puzzle, even unchanged ones"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: daily
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r solver/requirements.txt
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Lean (project toolchain and lean4web's toolchain)
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.elan/bin:$PATH"
+          for tc in "$(cat lean/lean-toolchain)" leanprover/lean4:v4.36.0; do
+            for attempt in 1 2 3; do elan toolchain install "$tc" && break; sleep 10; done
+          done
+
+      - name: Build the checker and its soundness proof
+        working-directory: lean
+        run: lake build
+
+      - name: Generate puzzles through a week ahead
+        run: python3 scripts/ensure_days.py --ahead 7
+
+      - name: Bundle self-contained proofs
+        run: python3 scripts/build_site.py
+
+      - name: Kernel-check proofs
+        run: python3 scripts/verify.py ${{ inputs.reverify && '--all' || '' }}
+
+      - name: Website rules agree with the reference
+        run: python3 tests/rules_parity.py
+
+      - name: Rebuild index with verification records
+        run: python3 scripts/build_site.py
+
+      - name: Commit new puzzles
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site/levels lean/Daily
+          if ! git diff --cached --quiet; then
+            git commit -m "Add and verify daily puzzles"
+            for attempt in 1 2 3 4; do git push && break; sleep $((attempt * 5)); git pull --rebase; done
+          fi
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
